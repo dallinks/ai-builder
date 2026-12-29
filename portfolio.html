@@ -27,8 +27,18 @@ a{color:inherit}
 .wrap{max-width:1180px;margin-inline:auto}
 h2{font-size:clamp(32px,4.4vw,48px)}
 
+/* Animated background: soft shapes that drift behind everything */
+.backdrop{position:fixed;inset:0;height:100lvh;z-index:-1;overflow:hidden;pointer-events:none}
+.drift{position:absolute;left:var(--x);top:var(--y);width:var(--size);aspect-ratio:1;margin:calc(var(--size)/-2) 0 0 calc(var(--size)/-2);animation:var(--path) var(--t) ease-in-out var(--d) infinite alternate;will-change:transform}
+.shape{width:100%;height:100%;animation:morph calc(var(--t)*1.7) linear var(--d) infinite;will-change:transform;
+  background:radial-gradient(33% 33% at 36% 38%,var(--c) 40%,transparent),radial-gradient(29% 31% at 63% 47%,var(--c) 40%,transparent),radial-gradient(27% 25% at 45% 66%,var(--c) 40%,transparent)}
+@keyframes drift-a{from{transform:translate(-14vw,-10vh)}50%{transform:translate(12vw,6vh)}to{transform:translate(20vw,-14vh)}}
+@keyframes drift-b{from{transform:translate(16vw,10vh)}50%{transform:translate(-6vw,-12vh)}to{transform:translate(-20vw,8vh)}}
+@keyframes drift-c{from{transform:translate(-8vw,16vh)}50%{transform:translate(10vw,-4vh)}to{transform:translate(-12vw,-18vh)}}
+@keyframes morph{from{transform:rotate(0) scale(1,.84)}33%{transform:rotate(120deg) scale(.86,1.08)}66%{transform:rotate(240deg) scale(1.1,.9)}to{transform:rotate(360deg) scale(1,.84)}}
+
 /* Header and hero */
-.top{background:var(--butter);padding:0 max(5vw,20px)}
+.top{background:#f9da868c;padding:0 max(5vw,20px)}
 header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0 24px;padding-block:16px}
 header>a{font-family:var(--serif);font-size:20px;text-decoration:none;padding-block:8px}
 nav{display:flex;gap:clamp(16px,2.6vw,32px)}
@@ -52,15 +62,15 @@ h1{font-size:clamp(46px,6.6vw,84px);line-height:1}
 .about p{font-size:clamp(21px,2.3vw,29px);line-height:1.5;max-width:34em;text-wrap:pretty}
 
 /* Work */
-.work{background:var(--plum);color:var(--paper)}
+.work{background:#3d1c36c7;color:var(--paper)}
 .jobs{margin-top:clamp(32px,4vw,56px)}
-.job{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:12px clamp(32px,6vw,88px);padding-block:clamp(26px,3vw,40px);border-top:1px solid #7a5872}
-.job:last-child{border-bottom:1px solid #7a5872}
+.job{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:12px clamp(32px,6vw,88px);padding-block:clamp(26px,3vw,40px);border-top:1px solid #fffaf455}
+.job:last-child{border-bottom:1px solid #fffaf455}
 .job h3{font-size:clamp(24px,2.6vw,32px);color:var(--butter)}
 .job p{font-size:18px;max-width:36em}
 
 /* AI projects */
-.intro{margin-top:14px;font-size:18px;color:var(--plum-soft);max-width:36em}
+.intro{margin-top:14px;font-size:18px;max-width:36em}
 .grid{list-style:none;margin:clamp(32px,4vw,56px) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:clamp(20px,2.4vw,32px)}
 .card{display:flex;flex-direction:column;background:var(--white);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .card:target{border-color:var(--berry);box-shadow:0 0 0 2px var(--berry)}
@@ -85,12 +95,12 @@ dialog::backdrop{background:#3d1c36b8}
 #pop-body{min-height:220px;padding:24px 28px 32px}
 
 /* Contact */
-footer{background:var(--butter);padding:clamp(48px,6vw,80px) max(5vw,20px)}
+footer{background:#f9da868c;padding:clamp(48px,6vw,80px) max(5vw,20px)}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:28px 64px}
 footer p{margin-top:12px}
 .contact{display:flex;flex-wrap:wrap;gap:4px 32px;font-weight:600}
 .contact a{padding-block:10px;text-decoration-thickness:1px;text-underline-offset:5px;overflow-wrap:anywhere}
-.contact a:hover{color:var(--berry);text-decoration-thickness:2px}
+.contact a:hover{text-decoration-thickness:3px}
 
 @media(max-width:820px){
   .hero,.about,.job{grid-template-columns:minmax(0,1fr)}
@@ -102,10 +112,13 @@ footer p{margin-top:12px}
   nav a{font-size:16px}
   .art{padding-top:46px;height:190px}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.cubby svg{transition:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.cubby svg{transition:none}.drift,.shape{animation:none}}
+@media print{.backdrop{display:none}}
 </style>
 </head>
 <body>
+
+<div class="backdrop" id="backdrop" aria-hidden="true"></div>
 
 <!-- Project drawings, shared by the hero shelf and the project cards -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -317,6 +330,34 @@ footer p{margin-top:12px}
         </div>
       </div>
     </li>`).join("");
+
+  /* Animated background. x/y: resting spot, size: width, t: seconds per pass,
+     depth: how far the shape lifts as the page scrolls. */
+  const shapes = [
+    { x: "12%", y: "20%", size: "74vmax", color: "#f9b28c", path: "drift-a", t: 24, depth: .35 },
+    { x: "86%", y: "14%", size: "66vmax", color: "#8dd0c4", path: "drift-b", t: 29, depth: .15 },
+    { x: "80%", y: "84%", size: "72vmax", color: "#f5a3b2", path: "drift-c", t: 26, depth: .45 },
+    { x: "20%", y: "92%", size: "62vmax", color: "#f9cf5e", path: "drift-b", t: 21, depth: .25 },
+    { x: "50%", y: "50%", size: "44vmax", color: "#fbc277", path: "drift-c", t: 18, depth: .6 },
+    { x: "46%", y: "118%", size: "50vmax", color: "#8dd0c4", path: "drift-a", t: 23, depth: .7 }
+  ];
+  $("backdrop").innerHTML = shapes.map((b, i) =>
+    `<div class="drift" style="--x:${b.x};--y:${b.y};--size:${b.size};--c:${b.color};--path:${b.path};--t:${b.t}s;--d:${-7 * i}s"><div class="shape"></div></div>`).join("");
+
+  const layers = [...$("backdrop").children];
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let queued = false;
+  const lift = () => {
+    queued = false;
+    const room = document.documentElement.scrollHeight - innerHeight;
+    const progress = still.matches || room <= 0 ? 0 : scrollY / room;
+    layers.forEach((el, i) => { el.style.translate = `0 ${-progress * shapes[i].depth * 100}vh`; });
+  };
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(lift); } };
+  addEventListener("scroll", queue, { passive: true });
+  addEventListener("resize", queue);
+  still.addEventListener("change", queue);
+  lift();
 
   const pop = $("pop");
   $("grid").addEventListener("click", e => {
